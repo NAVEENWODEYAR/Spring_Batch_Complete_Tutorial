@@ -27,7 +27,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Override
 	@Transactional
 	public void saveEmpLoyee(EmployeesTable request) {
-		log.info("Save() started: {}",System.currentTimeMillis());
+		log.info("Start persist employee record: {}",System.currentTimeMillis());
 		employeesTableRepository.save(request);
 	}
 
@@ -42,8 +42,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Transactional
 	public String deleteEmp(Integer empId) {
 		employeesTableRepository.deleteById(empId);
-		log.warn("Employee with "+empId+" deleted");
-		return "Employee with Id "+empId+" deleted successfully";
+		log.warn("Employee with employeeId"+empId+" deleted");
+		return "Employee with employeeId "+empId+" deleted successfully";
 	}
 
 	@Override
