@@ -17,6 +17,7 @@ import java.sql.*;
 public class FileWriterJob {
 
     public void writeDataToCSV() {
+    	
         // Database credentials
         String url = "jdbc:mysql://localhost:3306/your_database";
         String username = "your_username";
@@ -47,7 +48,9 @@ public class FileWriterJob {
         } catch (SQLException | IOException e) {
             e.printStackTrace();
             System.err.println("An error occurred while reading data or writing CSV: " + e.getMessage());
-        }
+        }finally {
+            System.out.println("File writer job completed.");
+		}
     }
 
     public static void main(String[] args) {
