@@ -34,7 +34,7 @@ public class EmployeeController {
 	@PostMapping("/add")
 	public String postMethodName(@RequestBody EmployeesTable request) {
 		employeeServiceImpl.saveEmpLoyee(request);
-		return "Employee persisted into db";
+		return "Employee record persisted into db";
 	}
 	
 }
