@@ -34,7 +34,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Override
 	@Transactional
 	public List<EmployeesTable> empList() {
-		log.info("Employee List:");
+		log.info("Fetching Employee List");
 		return employeesTableRepository.findAll();
 	}
 
@@ -42,8 +42,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Transactional
 	public String deleteEmp(Integer empId) {
 		employeesTableRepository.deleteById(empId);
-		log.warn("Employee with employeeId"+empId+" deleted");
-		return "Employee with employeeId "+empId+" deleted successfully";
+		log.warn("Employee record with "+empId+" deleted");
+		return "Employee with Id "+empId+" deleted successfully";
 	}
 
 	@Override
