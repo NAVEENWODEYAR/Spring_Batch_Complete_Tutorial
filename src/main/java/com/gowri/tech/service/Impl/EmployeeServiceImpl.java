@@ -27,14 +27,14 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Override
 	@Transactional
 	public void saveEmpLoyee(EmployeesTable request) {
-		log.info("Save() started: {}",System.currentTimeMillis());
+		log.info("saveEmpLoyee started at{}=",System.currentTimeMillis());
 		employeesTableRepository.save(request);
 	}
 
 	@Override
 	@Transactional
 	public List<EmployeesTable> empList() {
-		log.info("Employee List:");
+		log.info("Fetching Employee List");
 		return employeesTableRepository.findAll();
 	}
 
@@ -42,7 +42,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Transactional
 	public String deleteEmp(Integer empId) {
 		employeesTableRepository.deleteById(empId);
-		log.warn("Employee with "+empId+" deleted");
+		log.warn("Employee record with "+empId+" deleted");
 		return "Employee with Id "+empId+" deleted successfully";
 	}
 
