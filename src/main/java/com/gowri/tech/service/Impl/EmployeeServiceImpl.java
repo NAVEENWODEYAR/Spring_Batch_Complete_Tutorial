@@ -27,7 +27,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 	@Override
 	@Transactional
 	public void saveEmpLoyee(EmployeesTable request) {
-		log.info("saveEmpLoyee started at{}=",System.currentTimeMillis());
+		log.info("Start persist employee record: {}",System.currentTimeMillis());
 		employeesTableRepository.save(request);
 	}
 
