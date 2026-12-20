@@ -1,117 +1,158 @@
 package com.gowri.tech.utils;
 
-import java.text.*;
-import java.util.Date;
-import java.util.concurrent.TimeUnit;
-import org.springframework.stereotype.Component;
-import java.time.*;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.Objects;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * @author -NaveenWodeyar
- * @date -21-Dec-2024
- * @time - 5:47:13 pm
- * @location -
+ * Utility class for strict ISO date parsing, formatting, zone conversions, and range checks.
  */
+public final class DateUtils {
 
-@Component
-public class DateUtils {
+    private static final Logger log = LoggerFactory.getLogger(DateUtils.class);
+    public static final ZoneId UTC = ZoneOffset.UTC;
 
-    // Format a Date into a String (using DateTimeFormatter for thread-safety)
-    public static String formatDate(Date date, String format) {
-        if (date == null) {
-            return ""; 
+    // Strict resolution prevents silent rollovers such as 2025-02-29 -> 2025-02-28.
+    public static final DateTimeFormatter ISO_LOCAL_DATE_STRICT =
+            DateTimeFormatter.ISO_LOCAL_DATE.withResolverStyle(ResolverStyle.STRICT);
+
+    private DateUtils() {
+        throw new AssertionError("DateUtils is a utility class and cannot be instantiated");
+    }
+
+    /**
+     * Parses a strict ISO-8601 date string ({@code yyyy-MM-dd}).
+     *
+     * @param value raw date string to parse
+     * @return parsed {@link LocalDate}
+     * @throws IllegalArgumentException if {@code value} is null or blank
+     * @throws DateFormatException if parsing fails
+     */
+    public static LocalDate parseIsoDate(String value) {
+        requireNonBlank(value, "value");
+        String trimmed = value.trim();
+
+        try {
+            return LocalDate.parse(trimmed, ISO_LOCAL_DATE_STRICT);
+        } catch (DateTimeParseException ex) {
+            // Log length rather than raw value to avoid leaking sensitive or noisy payloads.
+            log.warn("Failed to parse ISO date input (length={})", trimmed.length(), ex);
+            throw new DateFormatException("Invalid ISO date: '" + trimmed + "'", ex);
         }
-        SimpleDateFormat sdf = new SimpleDateFormat(format);
-        return sdf.format(date);
     }
 
-    // Parse a String into a Date
-    public static Date parseDate(String dateStr, String format) throws ParseException {
-        if (dateStr == null || format == null) {
-            throw new IllegalArgumentException("Date string or format cannot be null");
+    /**
+     * Formats a {@link LocalDate} using the supplied formatter.
+     *
+     * @param date date to format
+     * @param formatter target formatter
+     * @return formatted date string
+     * @throws NullPointerException if {@code date} or {@code formatter} is null
+     * @throws DateFormatException if formatting fails
+     */
+    public static String formatDate(LocalDate date, DateTimeFormatter formatter) {
+        Objects.requireNonNull(date, "date must not be null");
+        Objects.requireNonNull(formatter, "formatter must not be null");
+
+        try {
+            return date.format(formatter);
+        } catch (RuntimeException ex) {
+            log.error("Failed to format LocalDate {}", date, ex);
+            throw new DateFormatException("Unable to format date: " + date, ex);
         }
-        SimpleDateFormat sdf = new SimpleDateFormat(format);
-        return sdf.parse(dateStr);
     }
 
-    // Get the current date
-    public static Date getCurrentDate() {
-        return new Date(); 
-    }
+    /**
+     * Converts an {@link Instant} to a {@link LocalDateTime} in the given time zone.
+     *
+     * @param instant UTC timestamp to convert
+     * @param zoneId target time zone
+     * @return local date-time in {@code zoneId}
+     * @throws NullPointerException if {@code instant} or {@code zoneId} is null
+     * @throws DateFormatException if zone conversion fails
+     */
+    public static LocalDateTime toLocalDateTime(Instant instant, ZoneId zoneId) {
+        Objects.requireNonNull(instant, "instant must not be null");
+        Objects.requireNonNull(zoneId, "zoneId must not be null");
 
-    // Get the current date as a String in a specific format
-    public static String getCurrentDateString(String format) {
-        return formatDate(getCurrentDate(), format);
-    }
-
-    // Calculate the difference between two dates in days
-    public static long daysBetween(Date startDate, Date endDate) {
-        if (startDate == null || endDate == null) {
-            throw new IllegalArgumentException("Dates cannot be null");
+        try {
+            return LocalDateTime.ofInstant(instant, zoneId);
+        } catch (RuntimeException ex) {
+            log.error("Failed to convert instant {} to zone {}", instant, zoneId, ex);
+            throw new DateFormatException("Failed zone conversion for zone: " + zoneId, ex);
         }
-        long diffInMillies = Math.abs(endDate.getTime() - startDate.getTime());
-        return TimeUnit.DAYS.convert(diffInMillies, TimeUnit.MILLISECONDS);
     }
 
-    // Add days to a date
-    public static Date addDays(Date date, int days) {
-        if (date == null) {
-            throw new IllegalArgumentException("Date cannot be null");
+    /**
+     * Ensures {@code startDate} is not after {@code endDate} (inclusive).
+     *
+     * @param startDate range start
+     * @param endDate range end
+     * @throws NullPointerException if either date is null
+     * @throws IllegalArgumentException if {@code startDate} is after {@code endDate}
+     */
+    public static void validateDateRange(LocalDate startDate, LocalDate endDate) {
+        Objects.requireNonNull(startDate, "startDate must not be null");
+        Objects.requireNonNull(endDate, "endDate must not be null");
+
+        if (startDate.isAfter(endDate)) {
+            log.warn("Invalid date range: startDate={} is after endDate={}", startDate, endDate);
+            throw new IllegalArgumentException(
+                    "startDate (" + startDate + ") must not be after endDate (" + endDate + ")");
         }
-        long timeInMillis = date.getTime() + TimeUnit.DAYS.toMillis(days);
-        return new Date(timeInMillis);
     }
 
-    // Subtract days from a date
-    public static Date subtractDays(Date date, int days) {
-        if (date == null) {
-            throw new IllegalArgumentException("Date cannot be null");
+    /**
+     * Checks whether {@code targetDate} falls within {@code [startDate, endDate]} inclusive.
+     *
+     * @param targetDate date to test
+     * @param startDate range start
+     * @param endDate range end
+     * @return {@code true} if within bounds, otherwise {@code false}
+     * @throws NullPointerException if any date is null
+     * @throws IllegalArgumentException if {@code startDate} is after {@code endDate}
+     */
+    public static boolean isBetweenInclusive(
+            LocalDate targetDate, LocalDate startDate, LocalDate endDate) {
+        Objects.requireNonNull(targetDate, "targetDate must not be null");
+        validateDateRange(startDate, endDate); // Guard range ordering before comparison.
+
+        return !targetDate.isBefore(startDate) && !targetDate.isAfter(endDate);
+    }
+
+    // Shared guard for a single string input before trimming/parsing.
+    private static void requireNonBlank(String value, String fieldName) {
+        if (StringUtils.isBlank(value)) {
+            log.warn("Rejected null or blank date input for field '{}'", fieldName);
+            throw new IllegalArgumentException(fieldName + " must not be null or blank");
         }
-        long timeInMillis = date.getTime() - TimeUnit.DAYS.toMillis(days);
-        return new Date(timeInMillis);
     }
 
-    // Convert Date to LocalDate (useful for Spring Data JPA, etc.)
-    public static LocalDate toLocalDate(Date date) {
-        if (date == null) {
-            return null; 
+    // Guards multiple date strings at once; logs field names without exposing values.
+    private static void requireNoneBlank(String fieldNames, String... values) {
+        if (StringUtils.isAnyBlank(values)) {
+            log.warn("Rejected null or blank date input in fields [{}]", fieldNames);
+            throw new IllegalArgumentException("Fields must not be null or blank: " + fieldNames);
         }
-        return LocalDate.ofInstant(date.toInstant(), java.time.ZoneId.systemDefault());
     }
 
-    // Convert LocalDate to Date (useful for Spring Data JPA, etc.)
-    public static Date fromLocalDate(LocalDate localDate) {
-        if (localDate == null) {
-            return null; 
+    /**
+     * Unchecked wrapper for date parsing and formatting failures.
+     */
+    public static final class DateFormatException extends RuntimeException {
+        public DateFormatException(String message, Throwable cause) {
+            super(message, cause);
         }
-        return java.util.Date.from(localDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant());
     }
-
-    // Optional: Utility to handle LocalDateTime (Java 17+)
-    public static LocalDateTime parseLocalDateTime(String dateStr, String format) {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(format);
-        return LocalDateTime.parse(dateStr, formatter);
-    }
-
-    public static String formatLocalDateTime(LocalDateTime dateTime, String format) {
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(format);
-        return dateTime.format(formatter);
-    }
-
-    // Convert LocalDateTime to Date (for legacy use with APIs that require java.util.Date)
-    public static Date fromLocalDateTime(LocalDateTime localDateTime) {
-        if (localDateTime == null) {
-            return null;  
-        }
-        return java.util.Date.from(localDateTime.atZone(java.time.ZoneId.systemDefault()).toInstant());
-    }
-
-    // Convert Date to LocalDateTime (for legacy use with APIs that require java.util.Date)
-    public static LocalDateTime toLocalDateTime(Date date) {
-        if (date == null) {
-            return null;  
-        }
-        return LocalDateTime.ofInstant(date.toInstant(), java.time.ZoneId.systemDefault());
-    }
+    
+    
 }
